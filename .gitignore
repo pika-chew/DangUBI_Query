@@ -1,0 +1,8 @@
+# macOS Finder metadata
+.DS_Store
+
+# Local Go build and test outputs
+/DangUBI_Query
+/query
+*.test
+/coverage.out
