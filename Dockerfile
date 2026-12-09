@@ -6,7 +6,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY main.go ./
+COPY main.go dynamodb_reader.go ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags lambda.norpc -trimpath -o /out/query .
 
 FROM public.ecr.aws/lambda/provided:al2023
