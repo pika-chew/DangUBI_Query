@@ -2,30 +2,26 @@ package main
 
 import (
 	"context"
-	"net/http"
+	"log"
+	"os"
 	"strings"
 
-	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 )
 
 func main() {
-	lambda.Start(handle)
-}
-
-func handle(_ context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
-	authorizer := request.RequestContext.Authorizer
-	if authorizer == nil || authorizer.JWT == nil || strings.TrimSpace(authorizer.JWT.Claims["sub"]) == "" {
-		return jsonResponse(http.StatusUnauthorized, `{"code":"UNAUTHORIZED"}`), nil
+	tableName := strings.TrimSpace(os.Getenv("CUSTOMER_SCORE_TABLE_NAME"))
+	if tableName == "" {
+		log.Fatal("CUSTOMER_SCORE_TABLE_NAME is required")
 	}
 
-	return jsonResponse(http.StatusNotImplemented, `{"code":"NOT_IMPLEMENTED"}`), nil
-}
-
-func jsonResponse(status int, body string) events.APIGatewayV2HTTPResponse {
-	return events.APIGatewayV2HTTPResponse{
-		StatusCode: status,
-		Headers:    map[string]string{"Content-Type": "application/json"},
-		Body:       body,
+	cfg, err := config.LoadDefaultConfig(context.Background())
+	if err != nil {
+		log.Fatalf("load AWS SDK configuration: %v", err)
 	}
+
+	query := handler{store: vehicleStore{client: dynamodb.NewFromConfig(cfg), tableName: tableName}}
+	lambda.Start(query.handle)
 }
