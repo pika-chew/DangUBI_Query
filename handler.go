@@ -18,6 +18,7 @@ const (
 	scoreReportsRoute  = "GET /me/vehicles/{publicId}/score-reports"
 	vehicleEventsRoute = "GET /me/vehicles/{publicId}/events"
 	vehicleEventRoute  = "GET /me/vehicles/{publicId}/events/{eventId}"
+	linkRequestRoute   = "GET /me/vehicle-link-requests/{requestId}"
 )
 
 type handler struct {
@@ -58,6 +59,8 @@ func (h handler) handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 	switch request.RouteKey {
 	case vehiclesRoute:
 		return h.listVehicles(ctx, sub), nil
+	case linkRequestRoute:
+		return h.vehicleLinkRequest(ctx, sub, request.PathParameters["requestId"]), nil
 	case vehicleScoreRoute, scoreReportsRoute, vehicleEventsRoute, vehicleEventRoute:
 		publicID := request.PathParameters["publicId"]
 		if strings.TrimSpace(publicID) == "" {

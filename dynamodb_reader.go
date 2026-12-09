@@ -14,6 +14,7 @@ var (
 	errVehicleNotLinked = errors.New("vehicle is not linked to this customer")
 	errScoreNotFound    = errors.New("vehicle has no latest score report")
 	errEventNotFound    = errors.New("vehicle event was not found")
+	errRequestNotFound  = errors.New("vehicle link request was not found")
 )
 
 type dynamoReader interface {
@@ -120,6 +121,18 @@ func (s vehicleStore) eventByID(ctx context.Context, sub, publicID string, event
 	}
 	if len(item) == 0 {
 		return nil, errEventNotFound
+	}
+	return item, nil
+}
+
+func (s vehicleStore) linkRequest(ctx context.Context, sub, requestID string) (map[string]types.AttributeValue, error) {
+	// Poll the caller's partition so recent status changes are visible as soon as they are written.
+	item, err := s.getItem(ctx, "USER#"+sub, "REQUEST#"+requestID, true)
+	if err != nil {
+		return nil, fmt.Errorf("read vehicle link request: %w", err)
+	}
+	if len(item) == 0 {
+		return nil, errRequestNotFound
 	}
 	return item, nil
 }
