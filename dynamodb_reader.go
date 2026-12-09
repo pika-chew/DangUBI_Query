@@ -51,13 +51,8 @@ func (s vehicleStore) listVehicles(ctx context.Context, sub string) ([]map[strin
 }
 
 func (s vehicleStore) latestScore(ctx context.Context, sub, publicID string) (map[string]types.AttributeValue, error) {
-	// Read ownership from the base table before looking up any vehicle data.
-	link, err := s.getItem(ctx, "USER#"+sub, "LINK#"+publicID, true)
-	if err != nil {
-		return nil, fmt.Errorf("check vehicle ownership: %w", err)
-	}
-	if len(link) == 0 {
-		return nil, errVehicleNotLinked
+	if err := s.requireVehicleLink(ctx, sub, publicID); err != nil {
+		return nil, err
 	}
 
 	report, err := s.getItem(ctx, "VEHICLE#"+publicID, "SCORE#LATEST", false)
@@ -68,6 +63,60 @@ func (s vehicleStore) latestScore(ctx context.Context, sub, publicID string) (ma
 		return nil, errScoreNotFound
 	}
 	return report, nil
+}
+
+func (s vehicleStore) scoreReports(ctx context.Context, sub, publicID string, page reportPage) ([]map[string]types.AttributeValue, string, error) {
+	if err := s.requireVehicleLink(ctx, sub, publicID); err != nil {
+		return nil, "", err
+	}
+
+	pk := &types.AttributeValueMemberS{Value: "VEHICLE#" + publicID}
+	input := &dynamodb.QueryInput{
+		TableName:              aws.String(s.tableName),
+		ScanIndexForward:       aws.Bool(false),
+		Limit:                  aws.Int32(page.limit),
+		KeyConditionExpression: aws.String("#pk = :vehicle AND #sk BETWEEN :start AND :end"),
+		ExpressionAttributeNames: map[string]string{
+			"#pk": "pk",
+			"#sk": "sk",
+		},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":vehicle": pk,
+			":start":   &types.AttributeValueMemberS{Value: page.firstSortKey()},
+			":end":     &types.AttributeValueMemberS{Value: page.lastSortKey()},
+		},
+	}
+	if page.after != "" {
+		input.ExclusiveStartKey = map[string]types.AttributeValue{
+			"pk": pk,
+			"sk": &types.AttributeValueMemberS{Value: page.after},
+		}
+	}
+
+	result, err := s.client.Query(ctx, input)
+	if err != nil {
+		return nil, "", fmt.Errorf("list score reports: %w", err)
+	}
+	if len(result.LastEvaluatedKey) == 0 {
+		return result.Items, "", nil
+	}
+	key, ok := result.LastEvaluatedKey["sk"].(*types.AttributeValueMemberS)
+	if !ok || !page.containsSortKey(key.Value) {
+		return nil, "", errors.New("score reports query returned an invalid continuation key")
+	}
+	return result.Items, key.Value, nil
+}
+
+func (s vehicleStore) requireVehicleLink(ctx context.Context, sub, publicID string) error {
+	// Read ownership from the base table before looking up any vehicle data.
+	link, err := s.getItem(ctx, "USER#"+sub, "LINK#"+publicID, true)
+	if err != nil {
+		return fmt.Errorf("check vehicle ownership: %w", err)
+	}
+	if len(link) == 0 {
+		return errVehicleNotLinked
+	}
+	return nil
 }
 
 func (s vehicleStore) getItem(ctx context.Context, pk, sk string, consistent bool) (map[string]types.AttributeValue, error) {

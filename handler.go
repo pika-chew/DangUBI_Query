@@ -15,6 +15,7 @@ import (
 const (
 	vehiclesRoute     = "GET /me/vehicles"
 	vehicleScoreRoute = "GET /me/vehicles/{publicId}/score"
+	scoreReportsRoute = "GET /me/vehicles/{publicId}/score-reports"
 )
 
 type handler struct {
@@ -55,12 +56,15 @@ func (h handler) handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 	switch request.RouteKey {
 	case vehiclesRoute:
 		return h.listVehicles(ctx, sub), nil
-	case vehicleScoreRoute:
+	case vehicleScoreRoute, scoreReportsRoute:
 		publicID := request.PathParameters["publicId"]
 		if strings.TrimSpace(publicID) == "" {
 			return errorResponse(http.StatusBadRequest, "INVALID_VEHICLE_ID"), nil
 		}
-		return h.latestScore(ctx, sub, publicID), nil
+		if request.RouteKey == vehicleScoreRoute {
+			return h.latestScore(ctx, sub, publicID), nil
+		}
+		return h.listScoreReports(ctx, sub, publicID, request.QueryStringParameters), nil
 	default:
 		return errorResponse(http.StatusNotFound, "ROUTE_NOT_FOUND"), nil
 	}
