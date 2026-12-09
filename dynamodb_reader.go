@@ -13,6 +13,7 @@ import (
 var (
 	errVehicleNotLinked = errors.New("vehicle is not linked to this customer")
 	errScoreNotFound    = errors.New("vehicle has no latest score report")
+	errEventNotFound    = errors.New("vehicle event was not found")
 )
 
 type dynamoReader interface {
@@ -65,7 +66,7 @@ func (s vehicleStore) latestScore(ctx context.Context, sub, publicID string) (ma
 	return report, nil
 }
 
-func (s vehicleStore) scoreReports(ctx context.Context, sub, publicID string, page reportPage) ([]map[string]types.AttributeValue, string, error) {
+func (s vehicleStore) history(ctx context.Context, sub, publicID string, page historyPage, keys historyKeys) ([]map[string]types.AttributeValue, string, error) {
 	if err := s.requireVehicleLink(ctx, sub, publicID); err != nil {
 		return nil, "", err
 	}
@@ -82,8 +83,8 @@ func (s vehicleStore) scoreReports(ctx context.Context, sub, publicID string, pa
 		},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":vehicle": pk,
-			":start":   &types.AttributeValueMemberS{Value: page.firstSortKey()},
-			":end":     &types.AttributeValueMemberS{Value: page.lastSortKey()},
+			":start":   &types.AttributeValueMemberS{Value: keys.first},
+			":end":     &types.AttributeValueMemberS{Value: keys.last},
 		},
 	}
 	if page.after != "" {
@@ -95,16 +96,32 @@ func (s vehicleStore) scoreReports(ctx context.Context, sub, publicID string, pa
 
 	result, err := s.client.Query(ctx, input)
 	if err != nil {
-		return nil, "", fmt.Errorf("list score reports: %w", err)
+		return nil, "", fmt.Errorf("query vehicle history: %w", err)
 	}
 	if len(result.LastEvaluatedKey) == 0 {
 		return result.Items, "", nil
 	}
 	key, ok := result.LastEvaluatedKey["sk"].(*types.AttributeValueMemberS)
-	if !ok || !page.containsSortKey(key.Value) {
-		return nil, "", errors.New("score reports query returned an invalid continuation key")
+	if !ok || !keys.contains(key.Value) {
+		return nil, "", errors.New("vehicle history query returned an invalid continuation key")
 	}
 	return result.Items, key.Value, nil
+}
+
+func (s vehicleStore) eventByID(ctx context.Context, sub, publicID string, eventID int64) (map[string]types.AttributeValue, error) {
+	if err := s.requireVehicleLink(ctx, sub, publicID); err != nil {
+		return nil, err
+	}
+
+	// Sync writes this detail item alongside the time-ordered event item.
+	item, err := s.getItem(ctx, "VEHICLE#"+publicID, fmt.Sprintf("EVENT_ID#%020d", eventID), false)
+	if err != nil {
+		return nil, fmt.Errorf("read vehicle event: %w", err)
+	}
+	if len(item) == 0 {
+		return nil, errEventNotFound
+	}
+	return item, nil
 }
 
 func (s vehicleStore) requireVehicleLink(ctx context.Context, sub, publicID string) error {

@@ -13,9 +13,11 @@ import (
 )
 
 const (
-	vehiclesRoute     = "GET /me/vehicles"
-	vehicleScoreRoute = "GET /me/vehicles/{publicId}/score"
-	scoreReportsRoute = "GET /me/vehicles/{publicId}/score-reports"
+	vehiclesRoute      = "GET /me/vehicles"
+	vehicleScoreRoute  = "GET /me/vehicles/{publicId}/score"
+	scoreReportsRoute  = "GET /me/vehicles/{publicId}/score-reports"
+	vehicleEventsRoute = "GET /me/vehicles/{publicId}/events"
+	vehicleEventRoute  = "GET /me/vehicles/{publicId}/events/{eventId}"
 )
 
 type handler struct {
@@ -56,18 +58,23 @@ func (h handler) handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 	switch request.RouteKey {
 	case vehiclesRoute:
 		return h.listVehicles(ctx, sub), nil
-	case vehicleScoreRoute, scoreReportsRoute:
+	case vehicleScoreRoute, scoreReportsRoute, vehicleEventsRoute, vehicleEventRoute:
 		publicID := request.PathParameters["publicId"]
 		if strings.TrimSpace(publicID) == "" {
 			return errorResponse(http.StatusBadRequest, "INVALID_VEHICLE_ID"), nil
 		}
-		if request.RouteKey == vehicleScoreRoute {
+		switch request.RouteKey {
+		case vehicleScoreRoute:
 			return h.latestScore(ctx, sub, publicID), nil
+		case scoreReportsRoute:
+			return h.listScoreReports(ctx, sub, publicID, request.QueryStringParameters), nil
+		case vehicleEventsRoute:
+			return h.listEvents(ctx, sub, publicID, request.QueryStringParameters), nil
+		case vehicleEventRoute:
+			return h.eventDetail(ctx, sub, publicID, request.PathParameters["eventId"]), nil
 		}
-		return h.listScoreReports(ctx, sub, publicID, request.QueryStringParameters), nil
-	default:
-		return errorResponse(http.StatusNotFound, "ROUTE_NOT_FOUND"), nil
 	}
+	return errorResponse(http.StatusNotFound, "ROUTE_NOT_FOUND"), nil
 }
 
 func (h handler) listVehicles(ctx context.Context, sub string) events.APIGatewayV2HTTPResponse {
