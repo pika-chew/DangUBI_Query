@@ -23,7 +23,10 @@ pipeline {
         stage('Prepare') {
             steps {
                 script {
-                    def tag = env.BUILD_TAG.toLowerCase().replaceAll(/[^a-z0-9_.-]/, '-').takeRight(120)
+                    def tag = env.BUILD_TAG.toLowerCase().replaceAll(/[^a-z0-9_.-]/, '-')
+                    if (tag.length() > 120) {
+                        tag = tag.substring(tag.length() - 120)
+                    }
                     env.CI_IMAGE = "dangubi-query-ci:ci-${tag}"
                 }
                 dir(env.REPORT_DIR) {
