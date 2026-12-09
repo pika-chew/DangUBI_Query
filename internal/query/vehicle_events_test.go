@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"encoding/json"
@@ -27,7 +27,7 @@ func TestHandleVehicleEventPages(t *testing.T) {
 		":end":     &types.AttributeValueMemberS{Value: "EVENT#2026-12-09T14:59:59.999Z#99999999999999999999"},
 	}
 	var operations []string
-	h := handler{store: vehicleStore{client: stubDynamoReader{
+	h := Handler{store: vehicleStore{client: stubDynamoReader{
 		getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 			operations = append(operations, "GetItem")
 			assertVehicleLinkRead(t, input)
@@ -65,7 +65,7 @@ func TestHandleVehicleEventPages(t *testing.T) {
 	request.QueryStringParameters = map[string]string{
 		"from": "2026-12-09", "to": "2026-12-09", "limit": "1", "sub": "customer-2",
 	}
-	first, err := h.handle(t.Context(), request)
+	first, err := h.Handle(t.Context(), request)
 	if err != nil || first.StatusCode != http.StatusOK {
 		t.Fatalf("first page = %+v, error = %v", first, err)
 	}
@@ -82,7 +82,7 @@ func TestHandleVehicleEventPages(t *testing.T) {
 	}
 
 	request.QueryStringParameters["nextToken"] = body.NextToken
-	second, err := h.handle(t.Context(), request)
+	second, err := h.Handle(t.Context(), request)
 	if err != nil || second.StatusCode != http.StatusOK ||
 		second.Body != `{"events":[{"eventId":"7","publicId":"vehicle-1","type":"ACCEL","startedAt":"2026-12-08T15:00:00.000Z","endedAt":"2026-12-08T15:00:01.000Z"}]}` {
 		t.Fatalf("second page = %+v, error = %v", second, err)
@@ -92,14 +92,14 @@ func TestHandleVehicleEventPages(t *testing.T) {
 	}
 
 	request.RouteKey = scoreReportsRoute
-	response, err := (handler{}).handle(t.Context(), request)
+	response, err := (Handler{}).Handle(t.Context(), request)
 	if err != nil || response.StatusCode != http.StatusBadRequest || response.Body != `{"code":"INVALID_NEXT_TOKEN"}` {
 		t.Fatalf("events token used for score history: response %+v, error %v", response, err)
 	}
 }
 
 func TestHandleVehicleEventListMissingLinkOrData(t *testing.T) {
-	h := handler{store: vehicleStore{client: stubDynamoReader{
+	h := Handler{store: vehicleStore{client: stubDynamoReader{
 		getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 			assertVehicleLinkRead(t, input)
 			return &dynamodb.GetItemOutput{}, nil
@@ -144,7 +144,7 @@ func TestHandleVehicleEventDetail(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			calls := 0
-			h := handler{store: vehicleStore{client: stubDynamoReader{
+			h := Handler{store: vehicleStore{client: stubDynamoReader{
 				getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 					calls++
 					if calls == 1 {
@@ -183,7 +183,7 @@ func TestHandleVehicleEventRejectsInvalidID(t *testing.T) {
 	for _, id := range []string{"", "0", "-1", "001", "1.2", "9223372036854775808"} {
 		event := `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/events/{eventId}",` + jwtContext +
 			`,"pathParameters":{"publicId":"vehicle-1","eventId":"` + id + `"}}`
-		assertHandlerResponse(t, handler{}, event, http.StatusBadRequest, `{"code":"INVALID_EVENT_ID"}`)
+		assertHandlerResponse(t, Handler{}, event, http.StatusBadRequest, `{"code":"INVALID_EVENT_ID"}`)
 	}
 }
 

@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"encoding/json"
@@ -24,7 +24,7 @@ func TestHandleRejectsMissingSub(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			event := `{"version":"2.0","routeKey":"GET /me/vehicles","requestContext":` + tt.requestContext + `}`
-			assertHandlerResponse(t, handler{}, event, http.StatusUnauthorized, `{"code":"UNAUTHORIZED"}`)
+			assertHandlerResponse(t, Handler{}, event, http.StatusUnauthorized, `{"code":"UNAUTHORIZED"}`)
 		})
 	}
 }
@@ -32,9 +32,9 @@ func TestHandleRejectsMissingSub(t *testing.T) {
 const jwtContext = `"requestContext":{"authorizer":{"jwt":{"claims":{"sub":"customer-1"}}}}`
 
 func TestHandleRejectsInvalidRouteOrPath(t *testing.T) {
-	assertHandlerResponse(t, handler{}, `{"version":"2.0","routeKey":"GET /me/score",`+jwtContext+`}`,
+	assertHandlerResponse(t, Handler{}, `{"version":"2.0","routeKey":"GET /me/score",`+jwtContext+`}`,
 		http.StatusNotFound, `{"code":"ROUTE_NOT_FOUND"}`)
-	assertHandlerResponse(t, handler{}, `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/score",`+jwtContext+`}`,
+	assertHandlerResponse(t, Handler{}, `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/score",`+jwtContext+`}`,
 		http.StatusBadRequest, `{"code":"INVALID_VEHICLE_ID"}`)
 }
 
@@ -56,7 +56,7 @@ func TestHandleListsCustomerVehicles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := handler{store: vehicleStore{client: stubDynamoReader{
+			h := Handler{store: vehicleStore{client: stubDynamoReader{
 				query: func(input *dynamodb.QueryInput) (*dynamodb.QueryOutput, error) {
 					want := &types.AttributeValueMemberS{Value: "USER#customer-1"}
 					if got := input.ExpressionAttributeValues[":user"]; !reflect.DeepEqual(got, want) {
@@ -117,7 +117,7 @@ func TestHandleLatestScore(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			calls := 0
-			h := handler{store: vehicleStore{client: stubDynamoReader{
+			h := Handler{store: vehicleStore{client: stubDynamoReader{
 				getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 					calls++
 					pk, sk := "USER#customer-1", "LINK#vehicle-1"
@@ -151,13 +151,13 @@ func TestHandleLatestScore(t *testing.T) {
 	}
 }
 
-func assertHandlerResponse(t *testing.T, h handler, event string, status int, body string) {
+func assertHandlerResponse(t *testing.T, h Handler, event string, status int, body string) {
 	t.Helper()
 	var request events.APIGatewayV2HTTPRequest
 	if err := json.Unmarshal([]byte(event), &request); err != nil {
 		t.Fatal(err)
 	}
-	response, err := h.handle(t.Context(), request)
+	response, err := h.Handle(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}

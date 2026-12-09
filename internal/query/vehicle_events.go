@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"context"
@@ -27,7 +27,7 @@ type vehicleEvent struct {
 	OverspeedKM *json.Number `json:"overspeedKm,omitempty" dynamodbav:"overspeedKm"`
 }
 
-func (h handler) listEvents(ctx context.Context, sub, publicID string, query map[string]string) events.APIGatewayV2HTTPResponse {
+func (h Handler) listEvents(ctx context.Context, sub, publicID string, query map[string]string) events.APIGatewayV2HTTPResponse {
 	page, keys, code := parseHistoryPage(publicID, query, eventHistoryKeys)
 	if code != "" {
 		return errorResponse(http.StatusBadRequest, code)
@@ -60,7 +60,7 @@ func (h handler) listEvents(ctx context.Context, sub, publicID string, query map
 	}{Events: result, NextToken: nextToken})
 }
 
-func (h handler) eventDetail(ctx context.Context, sub, publicID, rawID string) events.APIGatewayV2HTTPResponse {
+func (h Handler) eventDetail(ctx context.Context, sub, publicID, rawID string) events.APIGatewayV2HTTPResponse {
 	eventID, ok := parseEventID(rawID)
 	if !ok {
 		return errorResponse(http.StatusBadRequest, "INVALID_EVENT_ID")

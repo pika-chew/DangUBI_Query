@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"encoding/json"
@@ -47,7 +47,7 @@ func TestSyncReadModelResponses(t *testing.T) {
 				}
 				items = append(items, item)
 			}
-			h := handler{store: vehicleStore{client: syncFixtureReader(items)}}
+			h := Handler{store: vehicleStore{client: syncFixtureReader(items)}}
 			event := fmt.Sprintf(`{"version":"2.0","routeKey":%q,%s,"pathParameters":{"publicId":"vehicle-1"},"queryStringParameters":%s}`,
 				tt.route, jwtContext, tt.query)
 			assertHandlerResponse(t, h, event, tt.status, tt.body)

@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"context"
@@ -20,7 +20,7 @@ type linkRequestResponse struct {
 	UpdatedAt     string `json:"updatedAt,omitempty" dynamodbav:"updatedAt"`
 }
 
-func (h handler) vehicleLinkRequest(ctx context.Context, sub, requestID string) events.APIGatewayV2HTTPResponse {
+func (h Handler) vehicleLinkRequest(ctx context.Context, sub, requestID string) events.APIGatewayV2HTTPResponse {
 	if strings.TrimSpace(requestID) == "" || len(requestID) > maxLinkRequestIDBytes {
 		return errorResponse(http.StatusBadRequest, "INVALID_REQUEST_ID")
 	}

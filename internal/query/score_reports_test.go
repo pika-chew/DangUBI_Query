@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"encoding/json"
@@ -30,7 +30,7 @@ func TestHandleScoreReportPages(t *testing.T) {
 	}
 
 	var operations []string
-	h := handler{store: vehicleStore{tableName: "customer-read-model", client: stubDynamoReader{
+	h := Handler{store: vehicleStore{tableName: "customer-read-model", client: stubDynamoReader{
 		getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 			operations = append(operations, "GetItem")
 			if !reflect.DeepEqual(input.Key, wantLink) || !aws.ToBool(input.ConsistentRead) {
@@ -83,7 +83,7 @@ func TestHandleScoreReportPages(t *testing.T) {
 	if err := json.Unmarshal([]byte(event), &request); err != nil {
 		t.Fatal(err)
 	}
-	first, err := h.handle(t.Context(), request)
+	first, err := h.Handle(t.Context(), request)
 	if err != nil || first.StatusCode != http.StatusOK {
 		t.Fatalf("first page = %+v, error = %v", first, err)
 	}
@@ -99,7 +99,7 @@ func TestHandleScoreReportPages(t *testing.T) {
 	}
 
 	request.QueryStringParameters["nextToken"] = body.NextToken
-	second, err := h.handle(t.Context(), request)
+	second, err := h.Handle(t.Context(), request)
 	if err != nil || second.StatusCode != http.StatusOK ||
 		second.Body != `{"reports":[{"reportId":"37","reportDate":"2026-12-01","score":88.4}]}` {
 		t.Fatalf("second page = %+v, error = %v", second, err)
@@ -110,11 +110,11 @@ func TestHandleScoreReportPages(t *testing.T) {
 
 	otherVehicleEvent := `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/score-reports",` + jwtContext +
 		`,"pathParameters":{"publicId":"vehicle-2"},"queryStringParameters":{"from":"2026-12-01","to":"2026-12-09","nextToken":"` + body.NextToken + `"}}`
-	assertHandlerResponse(t, handler{}, otherVehicleEvent, http.StatusBadRequest, `{"code":"INVALID_NEXT_TOKEN"}`)
+	assertHandlerResponse(t, Handler{}, otherVehicleEvent, http.StatusBadRequest, `{"code":"INVALID_NEXT_TOKEN"}`)
 
 	changedRangeEvent := `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/score-reports",` + jwtContext +
 		`,"pathParameters":{"publicId":"vehicle-1"},"queryStringParameters":{"from":"2026-12-02","to":"2026-12-09","nextToken":"` + body.NextToken + `"}}`
-	assertHandlerResponse(t, handler{}, changedRangeEvent, http.StatusBadRequest, `{"code":"INVALID_NEXT_TOKEN"}`)
+	assertHandlerResponse(t, Handler{}, changedRangeEvent, http.StatusBadRequest, `{"code":"INVALID_NEXT_TOKEN"}`)
 }
 
 func TestHandleScoreReportsValidatesQueryBeforeReading(t *testing.T) {
@@ -133,7 +133,7 @@ func TestHandleScoreReportsValidatesQueryBeforeReading(t *testing.T) {
 		{"malformed token", `{"nextToken":"???!"}`, "INVALID_NEXT_TOKEN"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			assertHandlerResponse(t, handler{}, eventPrefix+tt.query+`}`, http.StatusBadRequest, `{"code":"`+tt.code+`"}`)
+			assertHandlerResponse(t, Handler{}, eventPrefix+tt.query+`}`, http.StatusBadRequest, `{"code":"`+tt.code+`"}`)
 		})
 	}
 }
@@ -153,7 +153,7 @@ func TestHandleScoreReportsEmptyAndErrorResponses(t *testing.T) {
 		{"DynamoDB failure", vehicleLink("vehicle-1"), errors.New("DynamoDB unavailable"), http.StatusInternalServerError, `{"code":"INTERNAL_ERROR"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			h := handler{store: vehicleStore{client: stubDynamoReader{
+			h := Handler{store: vehicleStore{client: stubDynamoReader{
 				getItem: func(*dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 					return &dynamodb.GetItemOutput{Item: tt.link}, nil
 				},

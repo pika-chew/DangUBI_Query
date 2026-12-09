@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 )
 
 const (
@@ -21,8 +22,13 @@ const (
 	linkRequestRoute   = "GET /me/vehicle-link-requests/{requestId}"
 )
 
-type handler struct {
+// Handler serves the customer query routes.
+type Handler struct {
 	store vehicleStore
+}
+
+func NewHandler(client *dynamodb.Client, tableName string) Handler {
+	return Handler{store: vehicleStore{client: client, tableName: tableName}}
 }
 
 type vehicleResponse struct {
@@ -49,7 +55,7 @@ type drivingTotals struct {
 	Turn        int64       `json:"turn" dynamodbav:"turn"`
 }
 
-func (h handler) handle(ctx context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+func (h Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	authorizer := request.RequestContext.Authorizer
 	if authorizer == nil || authorizer.JWT == nil || strings.TrimSpace(authorizer.JWT.Claims["sub"]) == "" {
 		return errorResponse(http.StatusUnauthorized, "UNAUTHORIZED"), nil
@@ -80,7 +86,7 @@ func (h handler) handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 	return errorResponse(http.StatusNotFound, "ROUTE_NOT_FOUND"), nil
 }
 
-func (h handler) listVehicles(ctx context.Context, sub string) events.APIGatewayV2HTTPResponse {
+func (h Handler) listVehicles(ctx context.Context, sub string) events.APIGatewayV2HTTPResponse {
 	items, err := h.store.listVehicles(ctx, sub)
 	if err != nil {
 		return internalError(ctx, err)
@@ -103,7 +109,7 @@ func (h handler) listVehicles(ctx context.Context, sub string) events.APIGateway
 	}{Vehicles: vehicles})
 }
 
-func (h handler) latestScore(ctx context.Context, sub, publicID string) events.APIGatewayV2HTTPResponse {
+func (h Handler) latestScore(ctx context.Context, sub, publicID string) events.APIGatewayV2HTTPResponse {
 	item, err := h.store.latestScore(ctx, sub, publicID)
 	switch {
 	case errors.Is(err, errVehicleNotLinked):

@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"errors"
@@ -74,7 +74,7 @@ func TestHandleVehicleLinkRequest(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			calls := 0
-			h := handler{store: vehicleStore{tableName: "customer-read-model", client: stubDynamoReader{
+			h := Handler{store: vehicleStore{tableName: "customer-read-model", client: stubDynamoReader{
 				getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
 					calls++
 					want := map[string]types.AttributeValue{
@@ -97,12 +97,12 @@ func TestHandleVehicleLinkRequest(t *testing.T) {
 }
 
 func TestHandleVehicleLinkRequestRejectsInvalidInputBeforeReading(t *testing.T) {
-	assertHandlerResponse(t, handler{}, linkRequestEvent+`"pathParameters":{"requestId":"request-1"}}`,
+	assertHandlerResponse(t, Handler{}, linkRequestEvent+`"pathParameters":{"requestId":"request-1"}}`,
 		http.StatusUnauthorized, `{"code":"UNAUTHORIZED"}`)
-	assertHandlerResponse(t, handler{}, linkRequestEvent+jwtContext+`,"queryStringParameters":{"requestId":"request-1"}}`,
+	assertHandlerResponse(t, Handler{}, linkRequestEvent+jwtContext+`,"queryStringParameters":{"requestId":"request-1"}}`,
 		http.StatusBadRequest, `{"code":"INVALID_REQUEST_ID"}`)
 	for _, id := range []string{"", " ", strings.Repeat("a", 129)} {
 		event := linkRequestEvent + jwtContext + `,"pathParameters":{"requestId":"` + id + `"}}`
-		assertHandlerResponse(t, handler{}, event, http.StatusBadRequest, `{"code":"INVALID_REQUEST_ID"}`)
+		assertHandlerResponse(t, Handler{}, event, http.StatusBadRequest, `{"code":"INVALID_REQUEST_ID"}`)
 	}
 }

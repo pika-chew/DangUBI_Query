@@ -1,4 +1,4 @@
-package main
+package query
 
 import (
 	"context"
@@ -19,7 +19,7 @@ type scoreReportResponse struct {
 	Window     *drivingTotals `json:"window,omitempty" dynamodbav:"window"`
 }
 
-func (h handler) listScoreReports(ctx context.Context, sub, publicID string, query map[string]string) events.APIGatewayV2HTTPResponse {
+func (h Handler) listScoreReports(ctx context.Context, sub, publicID string, query map[string]string) events.APIGatewayV2HTTPResponse {
 	page, keys, code := parseHistoryPage(publicID, query, reportHistoryKeys)
 	if code != "" {
 		return errorResponse(http.StatusBadRequest, code)

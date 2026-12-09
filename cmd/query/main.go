@@ -9,6 +9,8 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+
+	"github.com/pika-chew/DangUBI_Query/internal/query"
 )
 
 func main() {
@@ -22,6 +24,6 @@ func main() {
 		log.Fatalf("load AWS SDK configuration: %v", err)
 	}
 
-	query := handler{store: vehicleStore{client: dynamodb.NewFromConfig(cfg), tableName: tableName}}
-	lambda.Start(query.handle)
+	handler := query.NewHandler(dynamodb.NewFromConfig(cfg), tableName)
+	lambda.Start(handler.Handle)
 }
