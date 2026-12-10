@@ -17,6 +17,11 @@ pipeline {
         DOCKER_IMAGE = 'docker:27.3.1-cli'
         GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.21.2'
         TRIVY_IMAGE = 'aquasec/trivy:0.58.1'
+        AWS_CLI_IMAGE = 'amazon/aws-cli:2.17.0'
+        AWS_CRED_ID = 'aws-ecr-jenkins'
+        AWS_REGION = 'ap-northeast-2'
+        AWS_ACCOUNT_ID = '821527508076'
+        ECR_REPOSITORY = 'ubi-dev-customer-score-query'
     }
 
     stages {
@@ -113,6 +118,20 @@ pipeline {
                 }
             }
         }
+
+        stage('Push to ECR') {
+            when {
+                allOf {
+                    branch 'main'
+                    not { changeRequest() }
+                }
+            }
+            steps {
+                script {
+                    publishImage()
+                }
+            }
+        }
     }
 
     post {
@@ -127,6 +146,61 @@ pipeline {
 
 def withGo(Closure body) {
     inContainer(env.GO_IMAGE, '-e GOPATH=/tmp/go -e GOTOOLCHAIN=local', body)
+}
+
+def publishImage() {
+    def registry = "${env.AWS_ACCOUNT_ID}.dkr.ecr.${env.AWS_REGION}.amazonaws.com"
+    def tag = "${env.GIT_COMMIT.take(12)}-b${env.BUILD_NUMBER}"
+    def configDir = ''
+    dir(pwd(tmp: true)) {
+        configDir = sh(script: 'mktemp -d "$PWD/query-ecr.XXXXXX"', returnStdout: true).trim()
+    }
+    try {
+        withEnv([
+            "DOCKER_CONFIG=${configDir}",
+            "ECR_REGISTRY=${registry}",
+            "ECR_IMAGE=${registry}/${env.ECR_REPOSITORY}:${tag}"
+        ]) {
+            withCredentials([usernamePassword(credentialsId: env.AWS_CRED_ID,
+                                              usernameVariable: 'AWS_ACCESS_KEY_ID',
+                                              passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
+                inContainer(env.AWS_CLI_IMAGE) {
+                    sh '''
+                        account=$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)
+                        if [ "$account" != "$AWS_ACCOUNT_ID" ]; then
+                            echo "Jenkins AWS 자격 증명의 계정이 Query ECR 계정과 다릅니다." >&2
+                            exit 1
+                        fi
+                        umask 077
+                        aws ecr get-login-password --region "$AWS_REGION" > "$DOCKER_CONFIG/ecr-token"
+                    '''
+                }
+            }
+            inContainer(env.DOCKER_IMAGE, dockerSocketArgs()) {
+                sh '''
+                    trap 'docker image rm "$ECR_IMAGE" >/dev/null 2>&1 || true' 0
+                    docker login --username AWS --password-stdin "$ECR_REGISTRY" < "$DOCKER_CONFIG/ecr-token"
+                    rm -f "$DOCKER_CONFIG/ecr-token"
+                    docker tag "$CI_IMAGE" "$ECR_IMAGE"
+                    docker push "$ECR_IMAGE"
+
+                    repo="$ECR_REGISTRY/$ECR_REPOSITORY"
+                    digests=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ECR_IMAGE")
+                    uri=$(printf '%s\n' "$digests" | awk -v prefix="$repo@sha256:" 'index($0, prefix) == 1 { print; exit }')
+                    if ! printf '%s\n' "${uri##*@}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+                        echo "Query ECR 이미지의 digest URI를 확인할 수 없습니다." >&2
+                        exit 1
+                    fi
+                    printf '%s\n' "$uri" > "$REPORT_DIR/image-uri.txt"
+                    cat "$REPORT_DIR/image-uri.txt"
+                '''
+            }
+        }
+    } finally {
+        dir(configDir) {
+            deleteDir()
+        }
+    }
 }
 
 def inContainer(String image, String args = '', Closure body) {
