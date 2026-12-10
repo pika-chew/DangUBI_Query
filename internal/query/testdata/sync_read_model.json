@@ -1,0 +1,105 @@
+{
+  "syncCommit": "3e05ff2d517e3201c80e5fd5f7e32a6c9d787030",
+  "items": {
+    "event": {
+      "endedAt": {"S": "2026-12-08T15:00:01.004Z"},
+      "eventId": {"N": "9007199254740994"},
+      "overspeedKm": {"N": "0.7"},
+      "pk": {"S": "VEHICLE#vehicle-1"},
+      "publicId": {"S": "vehicle-1"},
+      "sk": {"S": "EVENT#2026-12-08T15:00:00.004Z#00009007199254740994"},
+      "startedAt": {"S": "2026-12-08T15:00:00.004Z"},
+      "type": {"S": "OVERSPEED"}
+    },
+    "latest": {
+      "penalty": {"N": "0"},
+      "pk": {"S": "VEHICLE#vehicle-1"},
+      "publicId": {"S": "vehicle-1"},
+      "reportDate": {"S": "2026-12-09"},
+      "reportId": {"N": "9007199254740993"},
+      "score": {"N": "91.253"},
+      "scoreChange": {"N": "-1.75"},
+      "sk": {"S": "SCORE#LATEST"},
+      "today": {
+        "M": {
+          "accel": {"N": "2"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "24.1"},
+          "overspeedKm": {"N": "0.7"},
+          "turn": {"N": "0"}
+        }
+      },
+      "window": {
+        "M": {
+          "accel": {"N": "0"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "65.2"},
+          "overspeedKm": {"N": "1.2"},
+          "turn": {"N": "3"}
+        }
+      }
+    },
+    "link": {
+      "linkedAt": {"S": "2026-12-08T15:00:00.004Z"},
+      "pk": {"S": "USER#customer-1"},
+      "publicId": {"S": "vehicle-1"},
+      "sk": {"S": "LINK#vehicle-1"},
+      "sub": {"S": "customer-1"},
+      "version": {"N": "1"}
+    },
+    "report": {
+      "pk": {"S": "VEHICLE#vehicle-1"},
+      "publicId": {"S": "vehicle-1"},
+      "reportDate": {"S": "2026-12-09"},
+      "reportId": {"N": "9007199254740993"},
+      "score": {"N": "91.253"},
+      "sk": {"S": "REPORT#2026-12-09#00009007199254740993"},
+      "today": {
+        "M": {
+          "accel": {"N": "2"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "24.1"},
+          "overspeedKm": {"N": "0.7"},
+          "turn": {"N": "0"}
+        }
+      },
+      "window": {
+        "M": {
+          "accel": {"N": "0"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "65.2"},
+          "overspeedKm": {"N": "1.2"},
+          "turn": {"N": "3"}
+        }
+      }
+    },
+    "unscoredLatest": {
+      "penalty": {"NULL": true},
+      "pk": {"S": "VEHICLE#vehicle-1"},
+      "publicId": {"S": "vehicle-1"},
+      "reportDate": {"S": "2026-12-09"},
+      "reportId": {"N": "9007199254740995"},
+      "score": {"NULL": true},
+      "scoreChange": {"NULL": true},
+      "sk": {"S": "SCORE#LATEST"},
+      "today": {
+        "M": {
+          "accel": {"N": "0"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "0"},
+          "overspeedKm": {"N": "0"},
+          "turn": {"N": "0"}
+        }
+      },
+      "window": {
+        "M": {
+          "accel": {"N": "0"},
+          "brake": {"N": "0"},
+          "distanceKm": {"N": "0"},
+          "overspeedKm": {"N": "0"},
+          "turn": {"N": "0"}
+        }
+      }
+    }
+  }
+}
