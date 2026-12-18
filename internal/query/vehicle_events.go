@@ -60,32 +60,6 @@ func (h Handler) listEvents(ctx context.Context, sub, publicID string, query map
 	}{Events: result, NextToken: nextToken})
 }
 
-func (h Handler) eventDetail(ctx context.Context, sub, publicID, rawID string) events.APIGatewayV2HTTPResponse {
-	eventID, ok := parseEventID(rawID)
-	if !ok {
-		return errorResponse(http.StatusBadRequest, "INVALID_EVENT_ID")
-	}
-
-	item, err := h.store.eventByID(ctx, sub, publicID, eventID)
-	switch {
-	case errors.Is(err, errVehicleNotLinked):
-		return errorResponse(http.StatusNotFound, "VEHICLE_NOT_FOUND")
-	case errors.Is(err, errEventNotFound):
-		return errorResponse(http.StatusNotFound, "EVENT_NOT_FOUND")
-	case err != nil:
-		return internalError(ctx, err)
-	}
-
-	event, err := decodeVehicleEvent(publicID, item)
-	if err != nil {
-		return internalError(ctx, err)
-	}
-	if event.EventID != rawID {
-		return internalError(ctx, errors.New("event ID does not match its detail key"))
-	}
-	return jsonResponse(http.StatusOK, event)
-}
-
 func decodeVehicleEvent(publicID string, item map[string]types.AttributeValue) (vehicleEvent, error) {
 	event := vehicleEvent{PublicID: publicID}
 	if err := attributevalue.UnmarshalMap(item, &event); err != nil {

@@ -13,8 +13,6 @@ import (
 var (
 	errVehicleNotLinked = errors.New("vehicle is not linked to this customer")
 	errScoreNotFound    = errors.New("vehicle has no latest score report")
-	errEventNotFound    = errors.New("vehicle event was not found")
-	errRequestNotFound  = errors.New("vehicle link request was not found")
 )
 
 type dynamoReader interface {
@@ -107,34 +105,6 @@ func (s vehicleStore) history(ctx context.Context, sub, publicID string, page hi
 		return nil, "", errors.New("vehicle history query returned an invalid continuation key")
 	}
 	return result.Items, key.Value, nil
-}
-
-func (s vehicleStore) eventByID(ctx context.Context, sub, publicID string, eventID int64) (map[string]types.AttributeValue, error) {
-	if err := s.requireVehicleLink(ctx, sub, publicID); err != nil {
-		return nil, err
-	}
-
-	// Sync writes this detail item alongside the time-ordered event item.
-	item, err := s.getItem(ctx, "VEHICLE#"+publicID, fmt.Sprintf("EVENT_ID#%020d", eventID), false)
-	if err != nil {
-		return nil, fmt.Errorf("read vehicle event: %w", err)
-	}
-	if len(item) == 0 {
-		return nil, errEventNotFound
-	}
-	return item, nil
-}
-
-func (s vehicleStore) linkRequest(ctx context.Context, sub, requestID string) (map[string]types.AttributeValue, error) {
-	// Poll the caller's partition so recent status changes are visible as soon as they are written.
-	item, err := s.getItem(ctx, "USER#"+sub, "REQUEST#"+requestID, true)
-	if err != nil {
-		return nil, fmt.Errorf("read vehicle link request: %w", err)
-	}
-	if len(item) == 0 {
-		return nil, errRequestNotFound
-	}
-	return item, nil
 }
 
 func (s vehicleStore) requireVehicleLink(ctx context.Context, sub, publicID string) error {
