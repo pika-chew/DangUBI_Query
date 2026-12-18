@@ -18,8 +18,6 @@ const (
 	vehicleScoreRoute  = "GET /me/vehicles/{publicId}/score"
 	scoreReportsRoute  = "GET /me/vehicles/{publicId}/score-reports"
 	vehicleEventsRoute = "GET /me/vehicles/{publicId}/events"
-	vehicleEventRoute  = "GET /me/vehicles/{publicId}/events/{eventId}"
-	linkRequestRoute   = "GET /me/vehicle-link-requests/{requestId}"
 )
 
 // Handler serves the customer query routes.
@@ -67,9 +65,7 @@ func (h Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 	switch request.RouteKey {
 	case vehiclesRoute:
 		return h.listVehicles(ctx, sub), nil
-	case linkRequestRoute:
-		return h.vehicleLinkRequest(ctx, sub, request.PathParameters["requestId"]), nil
-	case vehicleScoreRoute, scoreReportsRoute, vehicleEventsRoute, vehicleEventRoute:
+	case vehicleScoreRoute, scoreReportsRoute, vehicleEventsRoute:
 		publicID := request.PathParameters["publicId"]
 		if strings.TrimSpace(publicID) == "" {
 			return errorResponse(http.StatusBadRequest, "INVALID_VEHICLE_ID"), nil
@@ -81,8 +77,6 @@ func (h Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPRequ
 			return h.listScoreReports(ctx, sub, publicID, request.QueryStringParameters), nil
 		case vehicleEventsRoute:
 			return h.listEvents(ctx, sub, publicID, request.QueryStringParameters), nil
-		case vehicleEventRoute:
-			return h.eventDetail(ctx, sub, publicID, request.PathParameters["eventId"]), nil
 		}
 	}
 	return errorResponse(http.StatusNotFound, "ROUTE_NOT_FOUND"), nil

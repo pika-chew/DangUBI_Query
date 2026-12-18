@@ -38,6 +38,21 @@ func TestHandleRejectsInvalidRouteOrPath(t *testing.T) {
 		http.StatusBadRequest, `{"code":"INVALID_VEHICLE_ID"}`)
 }
 
+func TestHandleRemovedRoutes(t *testing.T) {
+	for _, tt := range []struct {
+		routeKey string
+		path     string
+	}{
+		{"GET /me/vehicles/{publicId}/events/{eventId}", `{"publicId":"vehicle-1","eventId":"42"}`},
+		{"GET /me/vehicle-link-requests/{requestId}", `{"requestId":"request-1"}`},
+	} {
+		t.Run(tt.routeKey, func(t *testing.T) {
+			event := `{"version":"2.0","routeKey":"` + tt.routeKey + `",` + jwtContext + `,"pathParameters":` + tt.path + `}`
+			assertHandlerResponse(t, Handler{}, event, http.StatusNotFound, `{"code":"ROUTE_NOT_FOUND"}`)
+		})
+	}
+}
+
 func TestHandleListsCustomerVehicles(t *testing.T) {
 	event := `{"version":"2.0","routeKey":"GET /me/vehicles",` + jwtContext +
 		`,"queryStringParameters":{"sub":"customer-2"},"body":"{\"sub\":\"customer-2\"}"}`

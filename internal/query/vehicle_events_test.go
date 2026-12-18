@@ -2,7 +2,6 @@ package query
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"reflect"
 	"testing"
@@ -120,71 +119,6 @@ func TestHandleVehicleEventListMissingLinkOrData(t *testing.T) {
 		},
 	}
 	assertHandlerResponse(t, h, vehicleEventsRequest, http.StatusOK, `{"events":[]}`)
-}
-
-func TestHandleVehicleEventDetail(t *testing.T) {
-	const event = `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/events/{eventId}",` + jwtContext +
-		`,"pathParameters":{"publicId":"vehicle-1","eventId":"9007199254740993"},"queryStringParameters":{"sub":"customer-2","eventId":"17"}}`
-	for _, tt := range []struct {
-		name      string
-		linked    bool
-		item      map[string]types.AttributeValue
-		dynamoErr error
-		status    int
-		body      string
-	}{
-		{"success", true, eventFixture("9007199254740993", "OVERSPEED",
-			"2026-12-09T12:01:00.000Z", "2026-12-09T12:01:00.100Z"), nil, http.StatusOK,
-			`{"eventId":"9007199254740993","publicId":"vehicle-1","type":"OVERSPEED","startedAt":"2026-12-09T12:01:00.000Z","endedAt":"2026-12-09T12:01:00.100Z","overspeedKm":0.7}`},
-		{"not the owner's vehicle", false, nil, nil, http.StatusNotFound, `{"code":"VEHICLE_NOT_FOUND"}`},
-		{"no detail item", true, nil, nil, http.StatusNotFound, `{"code":"EVENT_NOT_FOUND"}`},
-		{"DynamoDB failure", true, nil, errors.New("DynamoDB unavailable"), http.StatusInternalServerError, `{"code":"INTERNAL_ERROR"}`},
-		{"wrong event in detail item", true, eventFixture("17", "BRAKE",
-			"2026-12-09T12:01:00.000Z", "2026-12-09T12:01:00.100Z"), nil, http.StatusInternalServerError, `{"code":"INTERNAL_ERROR"}`},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			calls := 0
-			h := Handler{store: vehicleStore{client: stubDynamoReader{
-				getItem: func(input *dynamodb.GetItemInput) (*dynamodb.GetItemOutput, error) {
-					calls++
-					if calls == 1 {
-						assertVehicleLinkRead(t, input)
-						if !tt.linked {
-							return &dynamodb.GetItemOutput{}, nil
-						}
-						return &dynamodb.GetItemOutput{Item: vehicleLink("vehicle-1")}, nil
-					}
-					if calls != 2 || !tt.linked {
-						t.Fatalf("unexpected detail lookup on call %d", calls)
-					}
-					want := map[string]types.AttributeValue{
-						"pk": &types.AttributeValueMemberS{Value: "VEHICLE#vehicle-1"},
-						"sk": &types.AttributeValueMemberS{Value: "EVENT_ID#00009007199254740993"},
-					}
-					if !reflect.DeepEqual(input.Key, want) {
-						t.Fatalf("detail key = %v, want %v", input.Key, want)
-					}
-					return &dynamodb.GetItemOutput{Item: tt.item}, tt.dynamoErr
-				},
-			}}}
-			assertHandlerResponse(t, h, event, tt.status, tt.body)
-			wantCalls := 1
-			if tt.linked {
-				wantCalls = 2
-			}
-			if calls != wantCalls {
-				t.Fatalf("GetItem calls = %d, want %d", calls, wantCalls)
-			}
-		})
-	}
-}
-
-func TestHandleVehicleEventRejectsInvalidID(t *testing.T) {
-	for _, id := range []string{"", "0", "-1", "001", "1.2", "9223372036854775808"} {
-		event := `{"version":"2.0","routeKey":"GET /me/vehicles/{publicId}/events/{eventId}",` + jwtContext +
-			`,"pathParameters":{"publicId":"vehicle-1","eventId":"` + id + `"}}`
-		assertHandlerResponse(t, Handler{}, event, http.StatusBadRequest, `{"code":"INVALID_EVENT_ID"}`)
-	}
 }
 
 func eventFixture(id, eventType, start, end string) map[string]types.AttributeValue {

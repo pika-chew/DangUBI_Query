@@ -1,6 +1,6 @@
 # DangUBI Query
 
-Cognito로 로그인한 고객이 연결된 차량과 점수, 운전 이벤트, 차량 등록 요청 상태를 조회하는 Go AWS Lambda입니다. API Gateway HTTP API에서 받은 payload 2.0 이벤트를 처리하고, Sync가 DynamoDB에 반영한 조회 데이터를 읽습니다.
+Cognito로 로그인한 고객이 연결된 차량과 점수, 운전 이벤트를 조회하는 Go AWS Lambda입니다. API Gateway HTTP API에서 받은 payload 2.0 이벤트를 처리하고, Sync가 DynamoDB에 반영한 조회 데이터를 읽습니다.
 
 ## 조회 API
 
@@ -10,10 +10,8 @@ Cognito로 로그인한 고객이 연결된 차량과 점수, 운전 이벤트, 
 | `GET /me/vehicles/{publicId}/score` | 차량의 최신 점수 리포트 |
 | `GET /me/vehicles/{publicId}/score-reports` | 날짜별 점수 이력 `{ "reports": [...], "nextToken": "..." }` |
 | `GET /me/vehicles/{publicId}/events` | 운전 이벤트 목록 `{ "events": [...], "nextToken": "..." }` |
-| `GET /me/vehicles/{publicId}/events/{eventId}` | 운전 이벤트 상세 |
-| `GET /me/vehicle-link-requests/{requestId}` | 내 차량 등록 요청 상태 |
 
-API Gateway의 Cognito JWT authorizer가 토큰과 `customer-scores/read` 스코프를 검증하도록 구성합니다. Lambda는 `requestContext.authorizer.jwt.claims.sub`를 고객 ID로 사용하며, 해당 클레임이 없으면 `401 UNAUTHORIZED`를 반환합니다. 차량별 조회는 DynamoDB에서 본인의 차량 연결을 확인한 뒤 진행합니다. 등록 요청 상태는 본인의 `sub`에 해당하는 파티션에서 읽습니다.
+API Gateway의 Cognito JWT authorizer가 토큰과 `customer-scores/read` 스코프를 검증하도록 구성합니다. Lambda는 `requestContext.authorizer.jwt.claims.sub`를 고객 ID로 사용하며, 해당 클레임이 없으면 `401 UNAUTHORIZED`를 반환합니다. 차량별 조회는 DynamoDB에서 본인의 차량 연결을 확인한 뒤 진행합니다.
 
 ### 내 차량 목록 응답
 
@@ -53,14 +51,10 @@ API Gateway의 Cognito JWT authorizer가 토큰과 `customer-scores/read` 스코
 | 차량 최신 점수 | `VEHICLE#<publicId>` | `SCORE#LATEST` |
 | 차량 점수 이력 | `VEHICLE#<publicId>` | `REPORT#<reportDate>#<reportId>` |
 | 차량 이벤트 목록 | `VEHICLE#<publicId>` | `EVENT#<startedAt>#<eventId>` |
-| 차량 이벤트 상세 | `VEHICLE#<publicId>` | `EVENT_ID#<eventId>` |
-| 차량 등록 요청 상태 | `USER#<sub>` | `REQUEST#<requestId>` |
 
 차량 연결 항목에는 `vehicleModel`과 `plateNumber`가 선택 문자열 속성으로 저장됩니다.
 
 정렬 키의 `reportId`와 `eventId`는 앞을 0으로 채운 20자리 숫자입니다. 이벤트 정렬 키의 `startedAt`은 UTC 밀리초 형식(`2026-12-09T00:00:00.000Z`)입니다.
-
-**Sync 연동이 남은 항목**은 이벤트 상세와 차량 등록 요청 상태입니다. Query는 각각 `EVENT_ID#<eventId>`와 `REQUEST#<requestId>` 항목을 읽도록 구현되어 있습니다. 해당 항목이 발행되기 전에는 `404 EVENT_NOT_FOUND` 또는 `404 REQUEST_NOT_FOUND`를 반환합니다. 등록 요청의 검토용 상태는 `PENDING`, `PROCESSED`, `LINK_FAILED`이며, 성공에는 `publicId`, 실패에는 `failureReason`을 반환합니다. [DangUBI Sync](https://github.com/pika-chew/DangUBI_Sync)
 
 ## 로컬 테스트와 이미지 빌드
 
