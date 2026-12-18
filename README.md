@@ -15,6 +15,27 @@ Cognito로 로그인한 고객이 연결된 차량과 점수, 운전 이벤트, 
 
 API Gateway의 Cognito JWT authorizer가 토큰과 `customer-scores/read` 스코프를 검증하도록 구성합니다. Lambda는 `requestContext.authorizer.jwt.claims.sub`를 고객 ID로 사용하며, 해당 클레임이 없으면 `401 UNAUTHORIZED`를 반환합니다. 차량별 조회는 DynamoDB에서 본인의 차량 연결을 확인한 뒤 진행합니다. 등록 요청 상태는 본인의 `sub`에 해당하는 파티션에서 읽습니다.
 
+### 내 차량 목록 응답
+
+각 차량의 `publicId`와 `linkedAt`을 반환합니다. 차종(`vehicleModel`)과 차량번호(`plateNumber`)는 선택 문자열이며, 값이 없는 필드는 각각 생략합니다.
+
+```json
+{
+  "vehicles": [
+    {
+      "publicId": "vehicle-1",
+      "linkedAt": "2026-12-09T09:30:00Z",
+      "vehicleModel": "아반떼",
+      "plateNumber": "12가3456"
+    },
+    {
+      "publicId": "vehicle-2",
+      "linkedAt": "2026-12-08T09:30:00Z"
+    }
+  ]
+}
+```
+
 ### 이력 조회와 응답 규칙
 
 - 점수 이력과 이벤트 목록은 최신순입니다. 선택 항목인 `from`과 `to`는 양끝을 포함하는 KST 날짜(`YYYY-MM-DD`)입니다. 점수 이력은 리포트 생성일, 이벤트 목록은 이벤트 시작 시각을 기준으로 필터링합니다.
@@ -34,6 +55,8 @@ API Gateway의 Cognito JWT authorizer가 토큰과 `customer-scores/read` 스코
 | 차량 이벤트 목록 | `VEHICLE#<publicId>` | `EVENT#<startedAt>#<eventId>` |
 | 차량 이벤트 상세 | `VEHICLE#<publicId>` | `EVENT_ID#<eventId>` |
 | 차량 등록 요청 상태 | `USER#<sub>` | `REQUEST#<requestId>` |
+
+차량 연결 항목에는 `vehicleModel`과 `plateNumber`가 선택 문자열 속성으로 저장됩니다.
 
 정렬 키의 `reportId`와 `eventId`는 앞을 0으로 채운 20자리 숫자입니다. 이벤트 정렬 키의 `startedAt`은 UTC 밀리초 형식(`2026-12-09T00:00:00.000Z`)입니다.
 

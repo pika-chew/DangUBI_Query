@@ -41,18 +41,32 @@ func TestHandleRejectsInvalidRouteOrPath(t *testing.T) {
 func TestHandleListsCustomerVehicles(t *testing.T) {
 	event := `{"version":"2.0","routeKey":"GET /me/vehicles",` + jwtContext +
 		`,"queryStringParameters":{"sub":"customer-2"},"body":"{\"sub\":\"customer-2\"}"}`
+	withBoth := vehicleLink("vehicle-1")
+	withBoth["linkedAt"] = &types.AttributeValueMemberS{Value: "2026-12-09T09:30:00Z"}
+	withBoth["vehicleModel"] = &types.AttributeValueMemberS{Value: "아반떼"}
+	withBoth["plateNumber"] = &types.AttributeValueMemberS{Value: "12가3456"}
+	withModel := vehicleLink("vehicle-2")
+	withModel["linkedAt"] = &types.AttributeValueMemberS{Value: "2026-12-08T09:30:00Z"}
+	withModel["vehicleModel"] = &types.AttributeValueMemberS{Value: "쏘나타"}
+	withPlate := vehicleLink("vehicle-3")
+	withPlate["linkedAt"] = &types.AttributeValueMemberS{Value: "2026-12-07T09:30:00Z"}
+	withPlate["plateNumber"] = &types.AttributeValueMemberS{Value: "34나5678"}
+	legacy := vehicleLink("vehicle-4")
+	legacy["linkedAt"] = &types.AttributeValueMemberS{Value: "2026-12-06T09:30:00Z"}
+	legacy["sub"] = &types.AttributeValueMemberS{Value: "customer-1"}
+	legacy["pk"] = &types.AttributeValueMemberS{Value: "USER#customer-1"}
+
 	tests := []struct {
-		name string
-		item map[string]types.AttributeValue
-		want string
+		name  string
+		items []map[string]types.AttributeValue
+		want  string
 	}{
 		{"customer has no vehicles", nil, `{"vehicles":[]}`},
-		{"customer has a linked vehicle", map[string]types.AttributeValue{
-			"publicId": &types.AttributeValueMemberS{Value: "vehicle-1"},
-			"linkedAt": &types.AttributeValueMemberS{Value: "2026-12-09T09:30:00Z"},
-			"sub":      &types.AttributeValueMemberS{Value: "customer-1"},
-			"pk":       &types.AttributeValueMemberS{Value: "USER#customer-1"},
-		}, `{"vehicles":[{"publicId":"vehicle-1","linkedAt":"2026-12-09T09:30:00Z"}]}`},
+		{"vehicles with mixed optional fields", []map[string]types.AttributeValue{withBoth, withModel, withPlate, legacy},
+			`{"vehicles":[{"publicId":"vehicle-1","linkedAt":"2026-12-09T09:30:00Z","vehicleModel":"아반떼","plateNumber":"12가3456"},` +
+				`{"publicId":"vehicle-2","linkedAt":"2026-12-08T09:30:00Z","vehicleModel":"쏘나타"},` +
+				`{"publicId":"vehicle-3","linkedAt":"2026-12-07T09:30:00Z","plateNumber":"34나5678"},` +
+				`{"publicId":"vehicle-4","linkedAt":"2026-12-06T09:30:00Z"}]}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -62,11 +76,7 @@ func TestHandleListsCustomerVehicles(t *testing.T) {
 					if got := input.ExpressionAttributeValues[":user"]; !reflect.DeepEqual(got, want) {
 						t.Fatalf("query user key = %v, want %v", got, want)
 					}
-					result := &dynamodb.QueryOutput{}
-					if tt.item != nil {
-						result.Items = []map[string]types.AttributeValue{tt.item}
-					}
-					return result, nil
+					return &dynamodb.QueryOutput{Items: tt.items}, nil
 				},
 			}}}
 			assertHandlerResponse(t, h, event, http.StatusOK, tt.want)

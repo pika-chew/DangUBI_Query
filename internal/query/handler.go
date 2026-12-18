@@ -32,8 +32,10 @@ func NewHandler(client *dynamodb.Client, tableName string) Handler {
 }
 
 type vehicleResponse struct {
-	PublicID string `json:"publicId" dynamodbav:"publicId"`
-	LinkedAt string `json:"linkedAt" dynamodbav:"linkedAt"`
+	PublicID     string `json:"publicId" dynamodbav:"publicId"`
+	LinkedAt     string `json:"linkedAt" dynamodbav:"linkedAt"`
+	VehicleModel string `json:"vehicleModel,omitempty" dynamodbav:"vehicleModel"`
+	PlateNumber  string `json:"plateNumber,omitempty" dynamodbav:"plateNumber"`
 }
 
 type scoreResponse struct {
